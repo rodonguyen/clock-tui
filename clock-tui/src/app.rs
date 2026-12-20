@@ -71,6 +71,12 @@ pub enum Mode {
         #[clap(long, short, num_args = 1.., allow_hyphen_values = true)]
         execute: Vec<String>,
     },
+    /// Run a timer repeatedly, pressing Space after each interval to start the next one.
+    Inf {
+        /// Length of each interval, for example 30s or 5m.
+        #[clap(value_parser = parse_interval)]
+        duration: Duration,
+    },
     /// The stopwatch mode displays the elapsed time since it was started.
     Stopwatch,
     /// The countdown timer mode shows the duration to a specific time
@@ -126,6 +132,10 @@ pub struct App {
 impl App {
     pub fn set_mode(&mut self, mode: Mode) {
         self.mode = Some(mode);
+        self.clock = None;
+        self.timer = None;
+        self.stopwatch = None;
+        self.countdown = None;
         self.init_app();
     }
 
@@ -247,6 +257,14 @@ impl App {
                     execute.to_owned(),
                 ));
             }
+            Mode::Inf { duration } => {
+                let format = if config.as_ref().is_some_and(|c| !c.timer.show_millis) {
+                    DurationFormat::HourMinSec
+                } else {
+                    DurationFormat::HourMinSecDeci
+                };
+                self.timer = Some(Timer::new_infinite(size, style, *duration, format));
+            }
             Mode::Stopwatch => {
                 self.stopwatch = Some(Stopwatch::new(size, style));
             }
@@ -293,7 +311,9 @@ impl App {
     pub fn on_key(&mut self, key: KeyCode) {
         if let Some(_w) = self.clock.as_mut() {
         } else if let Some(w) = self.timer.as_mut() {
-            handle_key(w, key);
+            if key == KeyCode::Char(' ') {
+                w.on_space();
+            }
         } else if let Some(w) = self.stopwatch.as_mut() {
             handle_key(w, key);
         }
@@ -325,16 +345,30 @@ fn parse_duration(s: &str) -> Result<Duration, String> {
         .captures(s)
         .ok_or_else(|| format!("{} is not a valid duration", s))?;
 
-    let num = cap.get(1).unwrap().as_str().parse::<i64>().unwrap();
+    let num = cap
+        .get(1)
+        .unwrap()
+        .as_str()
+        .parse::<i64>()
+        .map_err(|_| format!("Duration is too large: {}", s))?;
     let unit = cap.get(2).unwrap().as_str().to_lowercase();
 
     match unit.as_str() {
-        "s" => Ok(Duration::seconds(num)),
-        "m" => Ok(Duration::minutes(num)),
-        "h" => Ok(Duration::hours(num)),
-        "d" => Ok(Duration::days(num)),
-        _ => Err(format!("Invalid duration: {}", s)),
+        "s" => Duration::try_seconds(num),
+        "m" => Duration::try_minutes(num),
+        "h" => Duration::try_hours(num),
+        "d" => Duration::try_days(num),
+        _ => unreachable!(),
     }
+    .ok_or_else(|| format!("Duration is too large: {}", s))
+}
+
+fn parse_interval(s: &str) -> Result<Duration, String> {
+    let duration = parse_duration(s)?;
+    if duration == Duration::zero() {
+        return Err("Interval must be greater than zero".to_string());
+    }
+    Ok(duration)
 }
 
 fn parse_color(s: &str) -> Result<Color, String> {

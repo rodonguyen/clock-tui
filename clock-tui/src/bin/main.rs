@@ -2,6 +2,7 @@ use std::error::Error;
 use std::io::{self, Write};
 use std::time::Duration;
 
+use chrono::Duration as ClockDuration;
 use clap::Parser;
 use clock_tui::app::App;
 use clock_tui::app::Mode;
@@ -46,7 +47,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     }),
                     KeyCode::Char('w') => app.set_mode(Mode::Stopwatch),
                     KeyCode::Char('t') => app.set_mode(Mode::Timer {
-                        durations: vec![],
+                        durations: vec![ClockDuration::minutes(5)],
                         titles: vec![],
                         repeat: false,
                         no_millis: false,

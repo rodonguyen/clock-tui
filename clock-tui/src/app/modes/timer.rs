@@ -21,6 +21,7 @@ pub struct Timer {
     pub titles: Vec<String>,
     pub execute: Vec<String>,
     auto_quit: bool,
+    restart_on_acknowledge: bool,
     format: DurationFormat,
     passed: Duration,
     started_at: Option<DateTime<Local>>,
@@ -49,11 +50,43 @@ impl Timer {
             repeat,
             execute,
             auto_quit,
+            restart_on_acknowledge: false,
             format,
             passed: Duration::zero(),
             started_at: (!paused).then(Local::now),
             execute_result: RefCell::new(None),
             flash_state: RefCell::new(false), // Initialize the new field
+        }
+    }
+
+    pub(crate) fn new_infinite(
+        size: u16,
+        style: Style,
+        duration: Duration,
+        format: DurationFormat,
+    ) -> Self {
+        Self {
+            restart_on_acknowledge: true,
+            ..Self::new(
+                size,
+                style,
+                vec![duration],
+                vec![],
+                false,
+                format,
+                false,
+                false,
+                vec![],
+            )
+        }
+    }
+
+    pub(crate) fn on_space(&mut self) {
+        self.toggle_paused();
+        if self.restart_on_acknowledge && self.remaining_time().0 <= Duration::zero() {
+            self.passed = Duration::zero();
+            self.started_at = Some(Local::now());
+            *self.execute_result.get_mut() = None;
         }
     }
 
@@ -151,7 +184,9 @@ impl Widget for &Timer {
                     self.style.fg(Color::Black), // Make text visible on green background
                 );
 
-                let footer = if self.is_paused() {
+                let footer = if self.restart_on_acknowledge {
+                    Some("Press <SPACE> to start the next interval".to_string())
+                } else if self.is_paused() {
                     Some("PAUSED (press <SPACE> to resume)".to_string())
                 } else {
                     self.execute_result.borrow().clone()
@@ -198,5 +233,31 @@ impl Pause for Timer {
         if self.started_at.is_none() {
             self.started_at = Some(Local::now());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn infinite_timer_restarts_each_expired_interval_with_space() {
+        let duration = Duration::minutes(5);
+        let mut timer = Timer::new_infinite(1, Style::default(), duration, DurationFormat::HourMinSec);
+
+        for _ in 0..2 {
+            timer.passed = duration + Duration::seconds(10);
+            assert!(timer.remaining_time().0 < Duration::zero());
+
+            timer.on_space();
+
+            assert!(!timer.is_paused());
+            assert_eq!(timer.passed, Duration::zero());
+        }
+
+        timer.on_space();
+        assert!(timer.is_paused());
+        timer.on_space();
+        assert!(!timer.is_paused());
     }
 }

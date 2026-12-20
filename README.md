@@ -1,6 +1,9 @@
 # clock-tui (tclock)
 
-A clock app in terminal. It support the following modes:
+A terminal app with a clock, timer, stopwatch, and countdown. This fork adds an
+**infinite timer** for repeat intervals you start by pressing Space.
+
+[![Infinite timer with a five-minute interval](./assets/infinite-timer.png)](#run-the-infinite-timer)
 
 ## Clock
 
@@ -22,7 +25,15 @@ A clock app in terminal. It support the following modes:
 
 ## Install
 
-Install executable by `cargo`:
+Install this fork with Cargo:
+
+```shell
+cargo install --locked --git https://github.com/rodonguyen/clock-tui.git
+```
+
+If you already have `tclock` installed, add `--force` to replace it.
+
+For the original crates.io release, use:
 
 ```shell
 $ cargo install clock-tui
@@ -75,6 +86,20 @@ tclock timer -d 25m -e terminal-notifier -title tclock -message "'Time is up!'"
 Here we use [terminal-notifier](https://github.com/julienXX/terminal-notifier) to fire a notification when time is up.
 
 For more details, run `tclock timer -h` to show usage.
+
+## Run the infinite timer
+
+```shell
+tclock inf 5m
+```
+
+The timer counts down for five minutes, then flashes until you press **Space**.
+That starts a fresh five-minute interval. During a countdown, **Space** pauses
+or resumes. Press **q** to quit.
+
+The demo uses two-second intervals to show the full cycle:
+
+![A two-second countdown flashes at zero, then Space starts another countdown](./assets/demo-infinite-timer.gif)
 
 ## Run stopwatch
 

@@ -103,13 +103,16 @@ pub enum Mode {
     },
 }
 
-use crate::config::Config;
+use crate::config::{default_size, Config};
 
 #[derive(clap::Parser, Default)]
 #[clap(name = "tclock", about = "A clock app in terminal", long_about = None)]
 pub struct App {
     #[clap(subcommand)]
     pub mode: Option<Mode>,
+    /// Replay the arguments from the last launch.
+    #[clap(short = 'r', long, exclusive = true)]
+    pub replay: bool,
     /// Foreground color of the clock, possible values are:
     ///     a) Any one of: Black, Red, Green, Yellow, Blue, Magenta, Cyan, Gray, DarkGray, LightRed, LightGreen, LightYellow, LightBlue, LightMagenta, LightCyan, White.
     ///     b) Hexadecimal color code: #RRGGBB.
@@ -201,11 +204,11 @@ impl App {
                 .or(Some(Color::Green));
         }
         if self.size.is_none() {
-            self.size = default_config.map(|c| c.size).or(Some(1));
+            self.size = Some(default_config.map_or_else(default_size, |c| c.size));
         }
 
         let style = Style::default().fg(self.color.unwrap_or(Color::Green));
-        let size = self.size.unwrap_or(1);
+        let size = self.size.unwrap_or_else(default_size);
 
         // initialize the clock mode
         match self.mode.as_ref().unwrap_or(&Mode::Clock {

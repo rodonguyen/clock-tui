@@ -46,6 +46,16 @@ $ tclock
 ```
 Run this command to start a clock, and press `q` to exit.
 
+Use `tclock -r` to rerun your last launch with the same arguments:
+
+```shell
+tclock -s 3 inf 5m
+tclock -r
+```
+
+The default size is `2`. Set `[default]` → `size` in
+`~/.config/tclock/config.toml` to change it, or use `-s` for one launch.
+
 You can always use `-h` or `--help` to show help message, for exmaple
 
 ```shell

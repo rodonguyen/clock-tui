@@ -144,8 +144,8 @@ fn default_color() -> String {
     "green".to_string()
 }
 
-fn default_size() -> u16 {
-    1
+pub(crate) fn default_size() -> u16 {
+    2
 }
 
 fn default_true() -> bool {

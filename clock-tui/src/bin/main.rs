@@ -1,9 +1,10 @@
+use std::env;
 use std::error::Error;
 use std::io::{self, Write};
 use std::time::Duration;
 
 use chrono::Duration as ClockDuration;
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use clock_tui::app::App;
 use clock_tui::app::Mode;
 use crossterm::event::{self, Event, KeyCode};
@@ -13,10 +14,26 @@ use crossterm::ExecutableCommand;
 use ratatui::backend::CrosstermBackend;
 use ratatui::Terminal;
 
+mod replay;
+
 fn main() -> Result<(), Box<dyn Error>> {
     // Parse command line arguments
     // Must be done first so `--help` isn't printed to the alternate screen.
-    let mut app = App::parse();
+    let args: Vec<_> = env::args_os().collect();
+    let mut app = App::parse_from(&args);
+    let replaying = app.replay;
+    if replaying {
+        if args.len() != 2 {
+            App::command()
+                .error(
+                    clap::error::ErrorKind::ArgumentConflict,
+                    "use --replay on its own",
+                )
+                .exit();
+        }
+        let saved = replay::load().map_err(|err| format!("Cannot replay: {err}"))?;
+        app = App::parse_from(std::iter::once("tclock").chain(saved.iter().map(String::as_str)));
+    }
 
     // Setup terminal
     enable_raw_mode()?;
@@ -27,6 +44,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // Load config and initialize app
     app.init_app();
+    let save_error = if replaying {
+        None
+    } else {
+        replay::save(args.into_iter().skip(1).collect()).err()
+    };
 
     loop {
         if app.is_ended() {
@@ -70,6 +92,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Perform logic such as printing the stopwatch time.
     // Must be done after leaving alternate screen.
     app.on_exit();
+    if let Some(err) = save_error {
+        eprintln!("Could not save last launch: {err}");
+    }
     io::stdout().flush()?;
 
     Ok(())
